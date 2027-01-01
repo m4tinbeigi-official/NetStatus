@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetStatus — وضعیت اینترنت شما</title>
+<meta name="description" content="بررسی وضعیت اینترنت و راه‌های دور زدن فیلترینگ ایران، مستقیم در مرورگر">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>NetStatus — وضعیت اینترنت شما</h1>
+  <p>برای نتیجه‌ی درست، فیلترشکن و پروکسی را خاموش کنید. نسخه‌ی وب محدودیت مرورگر دارد؛
+     برای تست کامل تونل DNS و پورت و SNI،
+     <a href="https://github.com/m4tinbeigi-official/NetStatus">اپ دسکتاپ</a> را بگیرید.</p>
+
+  <div class="form">
+    <label>اپراتور (اختیاری) <input id="operator" placeholder="مثلاً ایرانسل"></label>
+    <label>شهر (اختیاری) <input id="city" placeholder="مثلاً تهران"></label>
+  </div>
+
+  <div class="bar">
+    <button id="run">بررسی وضعیت شبکه</button>
+    <button id="download" disabled>دانلود گزارش JSON</button>
+    <button id="submit" disabled>ارسال به گیت‌هاب برای تحلیل</button>
+  </div>
+
+  <h2 id="headline">هنوز بررسی نشده است.</h2>
+  <table id="methods" hidden>
+    <thead><tr><th>راه</th><th>شانس</th><th>دلیل</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <ul id="notes"></ul>
+  <details><summary>جزئیات تست‌ها</summary><pre id="details" dir="ltr"></pre></details>
+
+  <p class="foot">ساخته‌شده توسط <a href="https://t.me/m4tinbeigi">ریک سانچز</a> ·
+     <a href="https://github.com/m4tinbeigi-official/NetStatus">کد منبع</a></p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
