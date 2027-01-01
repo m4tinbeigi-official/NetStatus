@@ -249,6 +249,14 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------ probes
+    static String clean(Exception e) {
+        String m = e.getClass().getSimpleName() + ": " + e.getMessage();
+        // Never leak the phone's own IP in a shared report.
+        m = m.replaceAll("from /[0-9a-fA-F:.]+ \\(port [0-9]+\\)", "from local");
+        m = m.replaceAll("/[0-9]{1,3}(\\.[0-9]{1,3}){3}:[0-9]+", "/host");
+        return m;
+    }
+
     static JSONObject entry(boolean ok, long ms) throws Exception {
         JSONObject o = new JSONObject();
         o.put("ok", ok); o.put("ms", ms);
@@ -271,7 +279,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         } finally { if (c != null) c.disconnect(); }
@@ -317,7 +325,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         }
@@ -358,7 +366,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         }
@@ -372,7 +380,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         }
@@ -397,7 +405,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         }
@@ -409,11 +417,15 @@ public class MainActivity extends Activity {
             InetAddress[] all = InetAddress.getAllByName(host);
             JSONObject o = entry(all.length > 0, System.currentTimeMillis() - start);
             o.put("answers", all.length);
+            boolean poisoned = false;
+            for (InetAddress a : all)
+                if (a.getHostAddress().startsWith("10.10.34.")) poisoned = true;
+            o.put("poisoned", poisoned);
             return o;
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         }
@@ -426,14 +438,14 @@ public class MainActivity extends Activity {
             byte[] buf = new byte[48];
             buf[0] = 0x1b;
             s.send(new DatagramPacket(buf, buf.length,
-                    InetAddress.getByName("time.google.com"), 123));
+                    InetAddress.getByName("216.239.35.0"), 123));
             DatagramPacket p = new DatagramPacket(new byte[48], 48);
             s.receive(p);
             return entry(true, System.currentTimeMillis() - start);
         } catch (Exception e) {
             try {
                 JSONObject o = entry(false, System.currentTimeMillis() - start);
-                o.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                o.put("error", clean(e));
                 return o;
             } catch (Exception x) { return new JSONObject(); }
         }
@@ -475,7 +487,7 @@ public class MainActivity extends Activity {
             try { r = job.run(); }
             catch (Exception e) {
                 r = entry(false, 0);
-                r.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                r.put("error", clean(e));
             }
             setRes(res, r, extraHolder == null ? null : extraHolder[0]);
             return r;
@@ -534,7 +546,7 @@ public class MainActivity extends Activity {
         };
         // 16 sites + 5 dns-system + 4 udp-dns + 1 hijack + 2 doh + 3 dot
         // + 6 sni + 11 ports + trace/captive/ntp/ipv6/quality = 53
-        total = 53;
+        total = 55;
 
         for (String[][] g : siteGroups) {
             LinearLayout box = group(g[0][1]);
@@ -611,7 +623,8 @@ public class MainActivity extends Activity {
         LinearLayout sniBox = group("فیلتر SNI (یک آی‌پی، اسم‌های مختلف)");
         JSONObject sni = new JSONObject();
         checks.put("sni", sni);
-        String[] sniNames = {"cloudflare-dns.com", "www.google.com",
+        String[] sniNames = {"www.google.com", "www.wikipedia.org",
+                "github.com", "cloudflare-dns.com",
                 "www.youtube.com", "x.com", "www.instagram.com", "telegram.org"};
         List<Future<JSONObject>> sf = new ArrayList<>();
         for (String n : sniNames)
@@ -682,7 +695,7 @@ public class MainActivity extends Activity {
         JSONObject verdict = classify(checks);
         payload = new JSONObject();
         payload.put("tool", "NetStatus");
-        payload.put("version", "android-1.0.0");
+        payload.put("version", "android-1.0.1");
         payload.put("platform", "Android " + android.os.Build.VERSION.RELEASE +
                 " " + android.os.Build.MODEL);
         payload.put("time", new java.text.SimpleDateFormat(
@@ -803,8 +816,12 @@ public class MainActivity extends Activity {
         double doh = frac(c.optJSONObject("doh"));
         double dot = frac(c.optJSONObject("dot"));
         JSONObject sni = c.optJSONObject("sni");
-        boolean sniControl = sni.optJSONObject("cloudflare-dns.com") != null &&
-                sni.optJSONObject("cloudflare-dns.com").optBoolean("ok");
+        boolean sniControl = false;
+        for (String n : new String[]{"www.google.com", "www.wikipedia.org",
+                "github.com"}) {
+            JSONObject e = sni.optJSONObject(n);
+            if (e != null && e.optBoolean("ok")) sniControl = true;
+        }
         List<String> blockedSni = new ArrayList<>();
         for (String n : new String[]{"www.youtube.com", "x.com",
                 "www.instagram.com", "telegram.org"}) {
@@ -918,6 +935,17 @@ public class MainActivity extends Activity {
             problems.put("بخشی از سایت‌های فیلترشده باز و بخشی بسته‌ان؛ یا فیلتر ناقصه یا خروجی فیلترشکن بعضی مقصدها رو رد نمی‌کنه.");
         if (doh == 0 && dot == 0)
             problems.put("DNS امن (DoH و DoT) بسته‌ست؛ تغییر DNS ساده به‌تنهایی نجاتت نمی‌ده.");
+        JSONObject dnsSys = c.optJSONObject("dns_system");
+        boolean poisoned = false;
+        if (dnsSys != null) {
+            java.util.Iterator<String> dit = dnsSys.keys();
+            while (dit.hasNext()) {
+                JSONObject e = dnsSys.optJSONObject(dit.next());
+                if (e != null && e.optBoolean("poisoned")) poisoned = true;
+            }
+        }
+        if (poisoned)
+            problems.put("مسمومیت DNS دیده شد؛ دامنه‌های فیلترشده به آی‌پی جعلی 10.10.34.x جواب می‌گیرن و اتصال همون‌جا می‌میره. DNS مستقیم روی UDP این رو دور می‌زنه، ولی فیلتر SNI هنوز سر جاشه.");
         JSONObject hijack = c.optJSONObject("dns_hijack");
         if (hijack != null && hijack.optBoolean("suspected"))
             problems.put("دامنه‌ی ناموجود هم جواب DNS گرفت؛ دست‌کاری DNS مشکوکه.");
@@ -929,7 +957,7 @@ public class MainActivity extends Activity {
             problems.put("فیلتر SNI دیده شد؛ به یک آی‌پی با اسم‌های " +
                     String.join(" و ", blockedSni) + " وصل نشد ولی اسم کنترلی وصل شد.");
         if (!sniControl)
-            problems.put("تست SNI نامشخصه، چون اسم کنترلی هم وصل نشد؛ TLS مستقیم به 1.1.1.1 خودش گیر داره.");
+            problems.put("تست SNI نامشخصه، چون اسم‌های کنترلی هم وصل نشدن؛ TLS مستقیم به 1.1.1.1 خودش گیر داره.");
         if (!altPorts)
             problems.put("پورت‌های جایگزین کلودفلر جواب ندادن؛ کانفیگ پشت کلودفلر روی پورت فرعی شانس کمی داره.");
         if (!telegramDc)
