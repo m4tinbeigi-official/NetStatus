@@ -103,8 +103,9 @@ class App(tk.Tk):
     def _show(self, verdict):
         self._reset()
         self.headline.config(
-            text="پله‌ی شبکه: %d از ۵ — %s | امتیاز اتصال: %d از ۱۰۰" % (
-                verdict["rung"], verdict["title"], verdict["score"]))
+            text="پله‌ی شبکه: %s از ۵ — %s | امتیاز اتصال: %s از ۱۰۰" % (
+                netstatus.fa_digits(verdict["rung"]), verdict["title"],
+                netstatus.fa_digits(verdict["score"])))
         for row in self.tree.get_children():
             self.tree.delete(row)
         for m in verdict["methods"]:
@@ -129,18 +130,19 @@ class App(tk.Tk):
     def submit(self):
         """Open a prefilled GitHub issue; full JSON goes to the clipboard."""
         v = self.payload["verdict"]
-        title = "گزارش NetStatus: پله %d، امتیاز %d%s%s" % (
-            v["rung"], v["score"],
+        title = "گزارش NetStatus: پله %s، امتیاز %s%s%s" % (
+            netstatus.fa_digits(v["rung"]), netstatus.fa_digits(v["score"]),
             ("، " + self.payload["operator"]) if self.payload["operator"] else "",
             ("، " + self.payload["city"]) if self.payload["city"] else "")
         summary = "\n".join(
             "- %s %s: %s" % (LEVEL_ICON[m["level"]], m["method"], m["verdict"])
             for m in v["methods"])
-        body = ("پله‌ی شبکه: %d از ۵ — %s\nامتیاز اتصال: %d از ۱۰۰\n"
+        body = ("پله‌ی شبکه: %s از ۵ — %s\nامتیاز اتصال: %s از ۱۰۰\n"
                 "اپراتور: %s\nشهر: %s\n\n%s\n\n"
                 "گزارش کامل JSON را اینجا بچسبانید (در کلیپ‌بورد کپی شده است):\n\n"
                 "```json\n\n```\n") % (
-            v["rung"], v["title"], v["score"],
+            netstatus.fa_digits(v["rung"]), v["title"],
+            netstatus.fa_digits(v["score"]),
             self.payload["operator"] or "-", self.payload["city"] or "-", summary)
         self.clipboard_clear()
         self.clipboard_append(json.dumps(self.payload, ensure_ascii=False, indent=2))

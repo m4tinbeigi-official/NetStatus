@@ -54,5 +54,21 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(v["rung"], 0)
 
 
+class FaDigitsTest(unittest.TestCase):
+    def test_digits(self):
+        self.assertEqual(nabz.fa_digits(5), "۵")
+        self.assertEqual(nabz.fa_digits(94), "۹۴")
+        self.assertEqual(nabz.fa_digits("0/5"), "۰/۵")
+
+    def test_report_headline_is_all_persian_digits(self):
+        checks = scenario(2, 4, 3, 4, tools=4)
+        verdict = nabz.classify(checks)
+        report = nabz.report_fa(checks, verdict)
+        self.assertIn("پله‌ی شبکه: ۵ از ۵", report)
+        self.assertRegex(report, r"امتیاز اتصال: [۰-۹]+ از ۱۰۰")
+        self.assertNotRegex(report, r"پله‌ی شبکه: [0-9]")
+        self.assertNotRegex(report, r"امتیاز اتصال: [0-9]")
+
+
 if __name__ == "__main__":
     unittest.main()

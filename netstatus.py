@@ -40,7 +40,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 UA = "nabz-netcheck/" + VERSION
 
 DOMESTIC = ["aparat.com", "digikala.com", "divar.ir"]
@@ -51,6 +51,14 @@ TELEGRAM_DCS = ["149.154.167.51", "91.108.56.100", "91.108.4.100"]
 
 
 # ---------------------------------------------------------------- helpers
+
+_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def fa_digits(value):
+    """Persian digits for numbers shown in Persian text; JSON stays numeric."""
+    return str(value).translate(_FA_DIGITS)
+
 
 def timed(fn):
     start = time.monotonic()
@@ -380,9 +388,9 @@ def classify(r):
         ("کلودفلر بازه" if cf.get("ok") else "کلودفلر بسته‌ست"))
     add("تونل DNS (dnstt و SlipNet و MasterDnsVPN و VayDNS)",
         3 if (dns_direct > 0.5 and txt) else (2 if dns_direct > 0 else 0),
-        "رزولور خارجی روی UDP 53 جواب داد و TXT هم رد شد" if (dns_direct > 0.5 and txt) else
+        "رزولور خارجی روی UDP پورت ۵۳ جواب داد و TXT هم رد شد" if (dns_direct > 0.5 and txt) else
         ("بعضی رزولورهای خارجی جواب دادن" if dns_direct > 0 else
-         "هیچ رزولور خارجی روی UDP 53 جواب نداد"))
+         "هیچ رزولور خارجی روی UDP پورت ۵۳ جواب نداد"))
     add("پروکسی تلگرام (MTProto)",
         3 if telegram_dc else (1 if open_f > 0 else 0),
         "سرورهای تلگرام مستقیم در دسترسن" if telegram_dc else
@@ -423,8 +431,9 @@ def classify(r):
                      "وسط راهه و نتیجه‌ی پورت و SNI قابل اعتماد نیست.")
     lat = r["misc"]["latency"]
     if lat["median_ms"] is not None:
-        notes.append("تأخیر تا 1.1.1.1 حدود %d میلی‌ثانیه‌ست (نوسان %s، گم‌شدن %s)."
-                     % (lat["median_ms"], lat["jitter_ms"], lat["loss"]))
+        notes.append("تأخیر تا 1.1.1.1 حدود %s میلی‌ثانیه‌ست (نوسان %s، گم‌شدن %s)."
+                     % (fa_digits(lat["median_ms"]), fa_digits(lat["jitter_ms"]),
+                        fa_digits(lat["loss"])))
     return {"rung": rung, "title": title, "score": score,
             "methods": methods, "notes": notes,
             "exit_loc": loc, "warp": cf.get("warp")}
@@ -441,8 +450,8 @@ def report_fa(r, v):
     lines.append("=" * 56)
     lines.append("نبض شبکه — وضعیت اینترنت فعلی")
     lines.append("=" * 56)
-    lines.append("پله‌ی شبکه: %d از ۵ — %s" % (v["rung"], v["title"]))
-    lines.append("امتیاز اتصال: %d از ۱۰۰" % v["score"])
+    lines.append("پله‌ی شبکه: %s از ۵ — %s" % (fa_digits(v["rung"]), v["title"]))
+    lines.append("امتیاز اتصال: %s از ۱۰۰" % fa_digits(v["score"]))
     if v["exit_loc"]:
         lines.append("موقعیت خروجی دیده‌شده: %s%s" % (
             v["exit_loc"], " (WARP روشن)" if v["warp"] == "on" else ""))
@@ -465,7 +474,7 @@ def report_fa(r, v):
     group("سایت‌های خارجی باز:", r["https"]["open"])
     group("سایت‌های معمولاً فیلترشده:", r["https"]["filtered"])
     group("سایت ابزارها (تور، سایفون، Lantern):", r["https"]["tools"])
-    group("رزولور خارجی روی UDP 53 (تونل DNS):", r["dns_direct"]["resolvers"])
+    group("رزولور خارجی روی UDP پورت ۵۳ (تونل DNS):", r["dns_direct"]["resolvers"])
     group("DNS امن DoH:", r["doh_dot"]["doh"])
     group("DNS امن DoT:", r["doh_dot"]["dot"])
     group("فیلتر SNI (یک آی‌پی، اسم‌های مختلف):", r["sni"])
@@ -494,11 +503,12 @@ def report_html(r, v):
 padding:2rem;line-height:2}table{border-collapse:collapse;width:100%%}
 td,th{border:1px solid #1f2937;padding:.4rem .7rem;text-align:right}</style></head>
 <body><h1>نبض شبکه — وضعیت اینترنت فعلی</h1>
-<p><strong>پله‌ی شبکه: %d از ۵ — %s</strong><br>امتیاز اتصال: %d از ۱۰۰</p>
+<p><strong>پله‌ی شبکه: %s از ۵ — %s</strong><br>امتیاز اتصال: %s از ۱۰۰</p>
 <table><tr><th>راه</th><th>شانس</th><th>دلیل</th></tr>%s</table>
 <ul>%s</ul>
 <p>این نتیجه مال همین شبکه و همین لحظه‌ست.</p></body></html>""" % (
-        v["rung"], html.escape(v["title"]), v["score"], rows, notes)
+        fa_digits(v["rung"]), html.escape(v["title"]),
+        fa_digits(v["score"]), rows, notes)
 
 
 # ---------------------------------------------------------------- main

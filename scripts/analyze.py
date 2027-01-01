@@ -17,6 +17,13 @@ import re
 import statistics
 import sys
 
+_FA_DIGITS = str.maketrans("0123456789.", "۰۱۲۳۴۵۶۷۸۹٫")
+
+
+def fa_digits(value):
+    """Persian digits for numbers shown in Persian text."""
+    return str(value).translate(_FA_DIGITS)
+
 
 def load_reports(paths):
     reports = []
@@ -60,20 +67,21 @@ def summarize(reports):
         for m in r["verdict"].get("methods", []):
             methods[m["method"]].append(m["level"])
     lines = ["# تحلیل گزارش‌های NetStatus", "",
-             "تعداد گزارش: %d" % len(reports),
-             "میانگین امتیاز اتصال: %.1f از ۱۰۰" % statistics.mean(scores), "",
+             "تعداد گزارش: %s" % fa_digits(len(reports)),
+             "میانگین امتیاز اتصال: %s از ۱۰۰" % fa_digits("%.1f" % statistics.mean(scores)), "",
              "## پله‌ی شبکه", ""]
     titles = {0: "خاموشی کامل", 1: "فقط اینترنت ملی", 2: "فقط DNS",
               3: "فیلترینگ سنگین", 4: "فیلترینگ معمولی", 5: "باز"}
     for rung in sorted(rungs):
-        lines.append("- پله‌ی %d (%s): %d گزارش (%.0f%%)" % (
-            rung, titles.get(rung, "?"), rungs[rung],
-            100 * rungs[rung] / len(reports)))
+        lines.append("- پله‌ی %s (%s): %s گزارش (%s٪)" % (
+            fa_digits(rung), titles.get(rung, "?"), fa_digits(rungs[rung]),
+            fa_digits("%.0f" % (100 * rungs[rung] / len(reports)))))
     lines += ["", "## شانس هر راه (میانگین سطح ۰ تا ۳)", ""]
     for name, levels in sorted(methods.items(),
                                key=lambda kv: -statistics.mean(kv[1])):
-        lines.append("- %s: %.2f از ۳ (%d گزارش)" % (
-            name, statistics.mean(levels), len(levels)))
+        lines.append("- %s: %s از ۳ (%s گزارش)" % (
+            name, fa_digits("%.2f" % statistics.mean(levels)),
+            fa_digits(len(levels))))
     for field, label in (("operator", "اپراتور"), ("city", "شهر")):
         groups = collections.defaultdict(list)
         for r in reports:
@@ -82,8 +90,9 @@ def summarize(reports):
         if groups:
             lines += ["", "## بر اساس %s" % label, ""]
             for name, vals in sorted(groups.items()):
-                lines.append("- %s: %d گزارش، میانگین امتیاز %.1f" % (
-                    name, len(vals), statistics.mean(vals)))
+                lines.append("- %s: %s گزارش، میانگین امتیاز %s" % (
+                    name, fa_digits(len(vals)),
+                    fa_digits("%.1f" % statistics.mean(vals))))
     return "\n".join(lines)
 
 

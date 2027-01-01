@@ -15,7 +15,10 @@ const SITES = {
 };
 let payload = null;
 
-async function probe(url, timeoutMs = 6000) {
+// Persian digits for every number shown in Persian text; JSON stays numeric.
+const fa = (value) => String(value).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+
+async function probeOnce(url, timeoutMs) {
   const start = performance.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -24,10 +27,35 @@ async function probe(url, timeoutMs = 6000) {
     await fetch(url, { mode: "no-cors", cache: "no-store", signal: ctrl.signal });
     return { ok: true, ms: Math.round(performance.now() - start) };
   } catch (e) {
-    return { ok: false, ms: Math.round(performance.now() - start), error: String(e) };
+    // Browsers hide the real cause: Safari says "TypeError: Load failed",
+    // Chrome "TypeError: Failed to fetch" for DNS/TLS/reset/block alike.
+    // That is a network failure, not a code TypeError, so report it as one
+    // and keep the raw browser wording only as a diagnostic field.
+    return {
+      ok: false,
+      ms: Math.round(performance.now() - start),
+      error: e && e.name === "AbortError" ? "timeout" : "network_error",
+      browser_error: String(e),
+    };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function probe(url, timeoutMs = 6000) {
+  const first = await probeOnce(url, timeoutMs);
+  if (first.ok) return { ...first, attempts: 1 };
+  // Second chance on the same host with a light path. A heavy homepage can
+  // be reset by bot mitigation or a transient drop (seen with x.com on
+  // Safari) while the host itself is reachable; the favicon keeps the same
+  // DNS/SNI, so a filtered host still fails both attempts.
+  const favicon = new URL("/favicon.ico", url).href;
+  const second = await probeOnce(favicon, 4000);
+  if (second.ok) {
+    return { ok: true, ms: second.ms, attempts: 2, via: "favicon",
+             first_error: first.error };
+  }
+  return { ...second, attempts: 2, first_error: first.error };
 }
 
 async function dohProbe() {
@@ -38,7 +66,8 @@ async function dohProbe() {
       { headers: { accept: "application/dns-json" }, cache: "no-store" });
     return { ok: r.ok, ms: Math.round(performance.now() - start) };
   } catch (e) {
-    return { ok: false, ms: Math.round(performance.now() - start), error: String(e) };
+    return { ok: false, ms: Math.round(performance.now() - start),
+             error: "network_error", browser_error: String(e) };
   }
 }
 
@@ -96,7 +125,7 @@ function classify(checks) {
   add("سرور شخصی Reality و XHTTP", open > 0.25 ? 3 : open > 0 ? 2 : 0,
       "از مرورگر پورت و SNI قابل سنجش نیست؛ اپ دسکتاپ دقیق‌تر می‌گه");
   add("تونل DNS (dnstt و SlipNet و MasterDnsVPN)", open > 0 ? 2 : 1,
-      "مرورگر UDP 53 نمی‌فرسته؛ برای سنجش واقعی اپ دسکتاپ رو اجرا کنید");
+      "مرورگر روی UDP پورت ۵۳ نمی‌فرسته؛ برای سنجش واقعی اپ دسکتاپ رو اجرا کنید");
   add("پیام آفلاین و مش (bitchat و Briar)", 2,
       "به اینترنت نیاز نداره؛ به آدم نزدیک با همون اپ نیاز داره");
 
@@ -122,7 +151,7 @@ async function run() {
   const checks = { https, doh: await dohProbe(), trace: await traceProbe() };
   const verdict = classify(checks);
   payload = {
-    tool: "NetStatus", version: "web-1.0.0", platform: navigator.userAgent,
+    tool: "NetStatus", version: "web-1.0.1", platform: navigator.userAgent,
     time: new Date().toISOString(),
     operator: document.getElementById("operator").value.trim(),
     city: document.getElementById("city").value.trim(),
@@ -137,8 +166,8 @@ async function run() {
 
 function show(verdict, checks) {
   document.getElementById("headline").textContent =
-    "پله‌ی شبکه: " + verdict.rung + " از ۵ — " + verdict.title +
-    " | امتیاز اتصال: " + verdict.score + " از ۱۰۰";
+    "پله‌ی شبکه: " + fa(verdict.rung) + " از ۵ — " + verdict.title +
+    " | امتیاز اتصال: " + fa(verdict.score) + " از ۱۰۰";
   const icons = ["🔴", "🟠", "🟡", "🟢"];
   const tbody = document.querySelector("#methods tbody");
   tbody.innerHTML = "";
@@ -165,12 +194,12 @@ function download() {
 
 async function submit() {
   const v = payload.verdict;
-  const title = "گزارش NetStatus: پله " + v.rung + "، امتیاز " + v.score +
+  const title = "گزارش NetStatus: پله " + fa(v.rung) + "، امتیاز " + fa(v.score) +
     (payload.operator ? "، " + payload.operator : "") +
     (payload.city ? "، " + payload.city : "");
   const summary = v.methods.map((m) => "- " + m.method + ": " + m.verdict).join("\n");
-  const body = "پله‌ی شبکه: " + v.rung + " از ۵ — " + v.title +
-    "\nامتیاز اتصال: " + v.score + " از ۱۰۰\nاپراتور: " + (payload.operator || "-") +
+  const body = "پله‌ی شبکه: " + fa(v.rung) + " از ۵ — " + v.title +
+    "\nامتیاز اتصال: " + fa(v.score) + " از ۱۰۰\nاپراتور: " + (payload.operator || "-") +
     "\nشهر: " + (payload.city || "-") + "\n\n" + summary +
     "\n\nگزارش کامل JSON را اینجا بچسبانید (در کلیپ‌بورد کپی شده است):\n\n```json\n\n```\n";
   try { await navigator.clipboard.writeText(JSON.stringify(payload, null, 2)); } catch (e) { /* ignore */ }
@@ -180,6 +209,13 @@ async function submit() {
   alert("صفحه‌ی گزارش در گیت‌هاب باز شد و JSON کامل در کلیپ‌بورد است؛ داخل کادر json بچسبانید و Submit را بزنید.");
 }
 
-document.getElementById("run").addEventListener("click", run);
-document.getElementById("download").addEventListener("click", download);
-document.getElementById("submit").addEventListener("click", submit);
+if (typeof document !== "undefined") {
+  document.getElementById("run").addEventListener("click", run);
+  document.getElementById("download").addEventListener("click", download);
+  document.getElementById("submit").addEventListener("click", submit);
+}
+
+// For the Node test suite; browsers ignore this.
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { fa, probe, classify };
+}
