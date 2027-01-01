@@ -1,0 +1,45 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: NetStatus-Windows.exe
+            args: --onefile --windowed --name NetStatus-Windows
+          - os: macos-latest
+            artifact: NetStatus-macOS.zip
+            args: --windowed --name NetStatus-macOS
+          - os: ubuntu-latest
+            artifact: NetStatus-Linux
+            args: --onefile --name NetStatus-Linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - run: pyinstaller ${{ matrix.args }} netstatus_gui.py
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: cd dist && zip -r NetStatus-macOS.zip NetStatus-macOS.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "NetStatus $GITHUB_REF_NAME" --notes "NetStatus desktop builds for Windows, macOS and Linux."
+          gh release upload "$GITHUB_REF_NAME" "dist/${{ matrix.artifact }}" --clobber
