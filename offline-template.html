@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetStatus آفلاین — بررسی کامل شبکه</title>
+<meta name="description" content="بررسی وضعیت اینترنت از دید کاربر: چی بازه، چی بسته‌ست و مشکل کجاست؛ بدون نیاز به نصب و بدون فیلترشکن">
+<style>
+@font-face{font-family:Vazirmatn;src:url(data:font/woff2;base64,__VAZIR_REGULAR__) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url(data:font/woff2;base64,__VAZIR_BOLD__) format("woff2");font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+body{font-family:Vazirmatn,Tahoma,sans-serif;background:#0b0f14;color:#e5e7eb;margin:0;padding:1.2rem 1rem 3rem;line-height:1.9}
+main{max-width:860px;margin:auto}
+h1{font-size:1.55rem;margin:.2rem 0}
+h2{font-size:1.15rem;margin:1.6rem 0 .4rem}
+.sub{color:#9ca3af;margin:.2rem 0 1rem}
+.warn{background:#3b2f0b;border:1px solid #92600a;border-radius:12px;padding:.7rem 1rem}
+.form{display:flex;gap:.8rem;flex-wrap:wrap;margin:1rem 0}
+label{flex:1 1 160px;color:#cbd5e1;font-size:.92rem}
+input{width:100%;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:10px;padding:.5rem .7rem;font-family:inherit;margin-top:.2rem}
+.bar{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+button{background:#f59e0b;color:#111827;border:0;border-radius:12px;padding:.65rem 1.2rem;font-family:inherit;font-weight:700;font-size:1rem;cursor:pointer}
+button.secondary{background:#1f2937;color:#e5e7eb;border:1px solid #374151}
+button:disabled{background:#374151;color:#9ca3af;cursor:default}
+#progressWrap{height:10px;background:#1f2937;border-radius:99px;overflow:hidden;display:none}
+#progress{height:100%;width:0;background:#f59e0b;transition:width .3s}
+#headline{font-size:1.2rem;font-weight:700;margin:1.2rem 0 .4rem}
+.group{background:#0f172a;border:1px solid #1f2937;border-radius:14px;padding:.6rem 1rem;margin:.8rem 0}
+.group h3{margin:.3rem 0 .5rem;font-size:1rem}
+.row{display:flex;justify-content:space-between;gap:1rem;padding:.28rem 0;border-top:1px dashed #1f2937;font-size:.95rem}
+.row:first-of-type{border-top:0}
+.row .name{color:#e5e7eb}
+.row .res{white-space:nowrap;color:#9ca3af}
+.ok{color:#4ade80!important}.bad{color:#f87171!important}.wait{color:#fbbf24!important}
+ul{margin:.3rem 0;padding-inline-start:1.2rem}
+table{border-collapse:collapse;width:100%;margin:.6rem 0}
+td,th{border:1px solid #1f2937;padding:.45rem .7rem;text-align:right;font-size:.94rem}
+pre{background:#111827;border-radius:12px;padding:1rem;overflow:auto;font-size:.78rem;line-height:1.55;direction:ltr;text-align:left}
+.foot{color:#9ca3af;font-size:.88rem;margin-top:2rem}
+a{color:#f59e0b}
+</style>
+</head>
+<body>
+<main>
+<h1>NetStatus — بررسی کامل شبکه</h1>
+<p class="sub">از دید کاربر: چی بازه، چی بسته‌ست، مشکل دقیقاً کجاست و هر راه دور زدن چقدر شانس داره. این فایل آفلاینه؛ نصب نمی‌خواد و خودش هیچ داده‌ای جایی نمی‌فرسته.</p>
+<div class="warn">برای نتیجه‌ی واقعی، <b>فیلترشکن و پروکسی رو خاموش کن</b> و بعد تست رو بزن. اگه روشن بمونه، نتیجه مال خروجی فیلترشکنه، نه شبکه‌ی خودت.</div>
+
+<div class="form">
+<label>اپراتور (اختیاری)<input id="operator" placeholder="مثلاً همراه اول"></label>
+<label>شهر (اختیاری)<input id="city" placeholder="مثلاً تهران"></label>
+</div>
+
+<div class="bar">
+<button id="run">شروع تست کامل</button>
+<button id="copy" class="secondary" disabled>کپی گزارش متنی</button>
+<button id="download" class="secondary" disabled>دانلود JSON</button>
+<button id="share" class="secondary" disabled>اشتراک‌گذاری گزارش</button>
+</div>
+<div id="progressWrap"><div id="progress"></div></div>
+<div id="headline">هنوز تستی گرفته نشده.</div>
+<div id="groups"></div>
+
+<h2 id="problemsTitle" hidden>مشکل‌ها و نتیجه‌گیری</h2>
+<ul id="problems"></ul>
+
+<h2 id="methodsTitle" hidden>شانس هر راه</h2>
+<table id="methods" hidden><thead><tr><th>راه</th><th>شانس</th><th>دلیل</th></tr></thead><tbody></tbody></table>
+
+<details><summary>جزئیات خام تست‌ها (JSON)</summary><pre id="details"></pre></details>
+<p class="foot">ساخته‌شده توسط <a href="https://t.me/m4tinbeigi">ریک سانچز</a> · نسخه‌ی آفلاین NetStatus · محدودیت مرورگر: UDP خام و SNI و پورت خام از مرورگر سنجیده نمی‌شن؛ برای اون‌ها نسخه‌ی Termux یا دسکتاپ رو اجرا کن.</p>
+</main>
+
+<script>
+"use strict";
+const fa=(v)=>String(v).replace(/[0-9]/g,(d)=>"۰۱۲۳۴۵۶۷۸۹"[d]).replace(/\./g,"٫");
+const GROUPS=[
+ {id:"domestic",title:"سایت‌های داخلی",items:[["آپارات","https://www.aparat.com/"],["دیجی‌کالا","https://www.digikala.com/"],["دیوار","https://divar.ir/"]]},
+ {id:"open",title:"سایت‌های خارجیِ باز",items:[["Example","https://example.com/"],["ویکی‌پدیا","https://www.wikipedia.org/"],["گیت‌هاب","https://github.com/"],["گوگل","https://www.google.com/"]]},
+ {id:"filtered",title:"سایت‌های معمولاً فیلترشده",items:[["یوتیوب","https://www.youtube.com/"],["X (توییتر)","https://x.com/"],["اینستاگرام","https://www.instagram.com/"],["تلگرام","https://telegram.org/"],["فیسبوک","https://www.facebook.com/"]]},
+ {id:"tools",title:"سایت ابزارهای دور زدن",items:[["تور","https://www.torproject.org/"],["پل‌های تور","https://bridges.torproject.org/"],["سایفون","https://psiphon.ca/"],["Lantern","https://lantern.io/"]]},
+];
+let payload=null,totalTests=0,doneTests=0;
+
+function tick(){doneTests++;document.getElementById("progress").style.width=Math.round(100*doneTests/Math.max(1,totalTests))+"%";}
+function rowEl(groupId,name){
+  let g=document.getElementById("g-"+groupId);
+  if(!g){g=document.createElement("section");g.className="group";g.id="g-"+groupId;
+    g.innerHTML="<h3></h3>";document.getElementById("groups").appendChild(g);}
+  const r=document.createElement("div");r.className="row";
+  r.innerHTML='<span class="name"></span><span class="res wait">در حال تست…</span>';
+  r.querySelector(".name").textContent=name;g.appendChild(r);return r.querySelector(".res");
+}
+function setRes(el,r,extra){
+  el.className="res "+(r.ok?"ok":"bad");
+  el.textContent=(r.ok?"✅ باز":"❌ بسته")+(r.ms!=null?" · "+fa(r.ms)+" میلی‌ثانیه":"")+(extra?" · "+extra:"");
+}
+async function probeOnce(url,timeoutMs){
+  const start=performance.now(),ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+  try{await fetch(url,{mode:"no-cors",cache:"no-store",signal:ctrl.signal});
+    return{ok:true,ms:Math.round(performance.now()-start)};}
+  catch(e){return{ok:false,ms:Math.round(performance.now()-start),
+    error:e&&e.name==="AbortError"?"timeout":"network_error",browser_error:String(e)};}
+  finally{clearTimeout(timer);}
+}
+async function probe(url){
+  const first=await probeOnce(url,6000);
+  if(first.ok)return{...first,attempts:1};
+  const second=await probeOnce(new URL("/favicon.ico",url).href,4000);
+  if(second.ok)return{ok:true,ms:second.ms,attempts:2,via:"favicon",first_error:first.error};
+  return{...second,attempts:2,first_error:first.error};
+}
+async function doh(name,server){
+  const start=performance.now();
+  try{
+    const r=await fetch(server+"?name="+encodeURIComponent(name)+"&type=A",
+      {headers:{accept:"application/dns-json"},cache:"no-store"});
+    const j=await r.json();
+    return{ok:r.ok&&j.Status===0,ms:Math.round(performance.now()-start),status:j.Status,
+      answers:(j.Answer||[]).length};
+  }catch(e){return{ok:false,ms:Math.round(performance.now()-start),error:"network_error",browser_error:String(e)};}
+}
+async function trace(){
+  try{
+    const r=await fetch("https://www.cloudflare.com/cdn-cgi/trace",{cache:"no-store"});
+    const out={};for(const line of (await r.text()).split("\n")){
+      const i=line.indexOf("=");if(i>0)out[line.slice(0,i).trim()]=line.slice(i+1).trim();}
+    return{ok:true,loc:out.loc||null,warp:out.warp||null};
+  }catch(e){return{ok:false,loc:null,warp:null,error:"network_error"};}
+}
+function stun(server){
+  return new Promise((resolve)=>{
+    const start=performance.now();let done=false;
+    const finish=(ok)=>{if(done)return;done=true;try{pc.close();}catch(e){}
+      resolve({ok,ms:Math.round(performance.now()-start)});};
+    let pc;try{pc=new RTCPeerConnection({iceServers:[{urls:server}]});}
+    catch(e){resolve({ok:false,ms:0,error:"webrtc_unavailable"});return;}
+    pc.createDataChannel("t");
+    pc.onicecandidate=(ev)=>{
+      if(ev.candidate&&/ typ srflx/.test(ev.candidate.candidate))finish(true);
+      if(!ev.candidate)finish(false);
+    };
+    pc.createOffer().then((o)=>pc.setLocalDescription(o)).catch(()=>finish(false));
+    setTimeout(()=>finish(false),4500);
+  });
+}
+async function quality(){
+  const samples=[];let loss=0;
+  for(let i=0;i<5;i++){
+    const r=await probeOnce("https://www.google.com/generate_204",4000);
+    if(r.ok)samples.push(r.ms);else loss++;
+  }
+  samples.sort((a,b)=>a-b);
+  const median=samples.length?samples[Math.floor(samples.length/2)]:null;
+  const jitter=samples.length>1?samples[samples.length-1]-samples[0]:null;
+  let down=null,up=null;
+  try{const t=performance.now();
+    const r=await fetch("https://speed.cloudflare.com/__down?bytes=200000",{cache:"no-store"});
+    const buf=await r.arrayBuffer();const sec=(performance.now()-t)/1000;
+    if(sec>0)down=Math.round(buf.byteLength*8/sec/1e5)/10;}catch(e){}
+  try{const t=performance.now();
+    await fetch("https://speed.cloudflare.com/__up",{method:"POST",cache:"no-store",
+      body:new Uint8Array(100000)});
+    const sec=(performance.now()-t)/1000;
+    if(sec>0)up=Math.round(100000*8/sec/1e5)/10;}catch(e){}
+  return{ok:median!=null,median_ms:median,jitter_ms:jitter,loss:loss+"/5",
+    download_mbps:down,upload_mbps:up};
+}
+const frac=(entries)=>{const v=Object.values(entries).map((e)=>e.ok);
+  return v.length?v.filter(Boolean).length/v.length:0;};
+
+function classify(c){
+  const domestic=frac(c.https.domestic),open=frac(c.https.open),
+        filtered=frac(c.https.filtered),tools=frac(c.https.tools);
+  const dohOk=c.doh.cloudflare.ok||c.doh.google.ok;
+  const udpOk=Object.values(c.stun).some((e)=>e.ok);
+  const altPorts=Object.entries(c.ports).filter(([k])=>!k.endsWith(":443")).some(([,e])=>e.ok);
+  let rung,title;
+  if(domestic===0&&open===0){rung=0;title="خاموشی کامل یا قطعی شبکه‌ی محلی";}
+  else if(domestic>0&&open===0){rung=1;title="فقط اینترنت ملی؛ مسیر بین‌المللی بسته‌ست";}
+  else if(open<0.5){rung=3;title="فیلترینگ سنگین؛ فقط چند سرویس بزرگ بازن";}
+  else if(filtered===0){rung=4;title="فیلترینگ معمولی؛ سایت‌های باز کار می‌کنن، فیلترشده‌ها نه";}
+  else{rung=5;title="اینترنت باز دیده می‌شه؛ یا فیلتر نیست یا فیلترشکن روشنه";}
+  const score=Math.round(100*(0.18*domestic+0.32*open+0.25*filtered+0.1*tools+
+    0.08*(dohOk?1:0)+0.07*(udpOk?1:0)));
+  const verdict=(l)=>["کار نمی‌کنه","شانسش کمه","ممکنه کار کنه","به‌احتمال زیاد کار می‌کنه"][l];
+  const methods=[];const add=(method,level,why)=>methods.push({method,level,verdict:verdict(level),why});
+  add("اتصال مستقیم بدون فیلترشکن",filtered>0.5?3:filtered>0?2:0,
+    filtered>0?"سایت‌های فیلترشده مستقیم باز شدن":"سایت‌های فیلترشده مستقیم باز نشدن");
+  add("DNS امن (DoH)",dohOk?3:1,dohOk?"DoH جواب داد":"DoH جواب نداد");
+  add("وارپ Cloudflare (1.1.1.1)",c.trace.warp==="on"?3:c.trace.ok?2:0,
+    c.trace.warp==="on"?"همین الان WARP روشنه":c.trace.ok?"کلودفلر در دسترسه":"کلودفلر در دسترس نیست");
+  add("تور با پل Snowflake و obfs4 و WebTunnel",tools>0.5?3:open>0?2:0,
+    tools>0.5?"سایت تور و پل‌ها بازن":"از مرورگر نمی‌شه پل‌ها رو مستقیم سنجید");
+  add("سایفون و Lantern",tools>0.5?3:open>0.25?2:1,
+    tools>0.5?"سایت سایفون و Lantern بازن":"اپ‌ها به سرور خودشون وصل می‌شن، نه سایت‌شون");
+  add("سرور شخصی Reality و XHTTP",open>0.25?3:open>0?2:0,
+    "از مرورگر پورت و SNI خام قابل سنجش نیست؛ نسخه‌ی کامل دقیق‌تر می‌گه");
+  add("کانفیگ پشت کلودفلر و پورت جایگزین",altPorts?3:open>0?2:0,
+    altPorts?"پورت‌های جایگزین کلودفلر جواب دادن":"پورت جایگزینی جواب نداد");
+  add("تونل DNS و UDP",udpOk?2:1,
+    udpOk?"UDP از راه STUN رد شد؛ تونل DNS شانس داره":"STUN جواب نداد؛ UDP احتمالاً بسته یا محدوده");
+  add("پیام آفلاین و مش",2,"به اینترنت نیاز نداره؛ به آدم نزدیک با همون اپ نیاز داره");
+  const problems=[];
+  if(c.trace.loc&&c.trace.loc!=="IR")problems.push("موقعیت خروجی "+c.trace.loc+" دیده شد؛ یعنی فیلترشکن یا پروکسی روشنه و این نتیجه مال شبکه‌ی واقعی نیست. خاموشش کن و دوباره تست بگیر.");
+  if(domestic===0)problems.push("حتی سایت‌های داخلی هم باز نشدن؛ یا شبکه قطعه یا DNS/اتصال محلی مشکل داره.");
+  if(open===0&&domestic>0)problems.push("مسیر بین‌المللی کاملاً بسته‌ست و فقط اینترنت ملی کار می‌کنه.");
+  if(open>0&&open<0.5)problems.push("بیشتر سایت‌های خارجی باز هم بسته‌ان؛ فیلترینگ سنگین یا اختلال بین‌المللی داری.");
+  if(filtered===0&&open>=0.5)problems.push("سایت‌های فیلترشده مستقیم بسته‌ان؛ برای اون‌ها حتماً راه دور زدن لازم داری.");
+  if(filtered>0&&filtered<1)problems.push("بخشی از سایت‌های فیلترشده باز و بخشی بسته‌ان؛ یا فیلتر ناقصه یا خروجی فیلترشکن بعضی مقصدها رو رد نمی‌کنه.");
+  if(!dohOk)problems.push("DNS امن (DoH) بسته‌ست؛ تغییر DNS ساده به‌تنهایی نجاتت نمی‌ده.");
+  if(c.doh.hijack&&c.doh.hijack.ok)problems.push("دامنه‌ی ناموجود هم جواب DNS گرفت؛ دست‌کاری DNS مشکوکه.");
+  if(!udpOk)problems.push("UDP از تست STUN رد نشد؛ تونل DNS و WireGuard و تماس تصویری احتمالاً گیر دارن.");
+  if(!altPorts)problems.push("پورت‌های جایگزین کلودفلر جواب ندادن؛ کانفیگ پشت کلودفلر روی پورت‌های فرعی شانس کمی داره.");
+  if(!c.ipv6.ok)problems.push("IPv6 دیده نشد؛ راه جدا از IPv4 نداری.");
+  if(c.quality.median_ms!=null&&c.quality.median_ms>400)problems.push("تأخیر بالاست ("+fa(c.quality.median_ms)+" میلی‌ثانیه)؛ تماس و بازی و ویدیو اذیت می‌کنن.");
+  if(c.quality.loss&&c.quality.loss[0]!=="0")problems.push("گم‌شدن بسته داری ("+fa(c.quality.loss)+")؛ اتصال ناپایداره.");
+  if(!problems.length)problems.push("مشکل خاصی دیده نشد؛ شبکه باز و سالمه، یا فیلترشکنت داره همه‌چیز رو رد می‌کنه.");
+  problems.push("محدودیت مرورگر: UDP خام، SNI و پورت خام اینجا سنجیده نمی‌شن؛ برای حکم قطعی تونل DNS نسخه‌ی Termux یا دسکتاپ رو اجرا کن.");
+  return{rung,title,score,methods,problems,exit_loc:c.trace.loc,warp:c.trace.warp};
+}
+
+async function run(){
+  const btn=document.getElementById("run");
+  btn.disabled=true;btn.textContent="در حال تست…";
+  document.getElementById("groups").innerHTML="";
+  document.getElementById("problems").innerHTML="";
+  document.getElementById("headline").textContent="در حال بررسی شبکه…";
+  document.getElementById("progressWrap").style.display="block";
+  doneTests=0;
+  const extraGroups=[
+    ["dns","DNS امن و دست‌کاری DNS"],["exit","خروجی و کیفیت"],
+    ["ports","پورت‌ها و مسیرهای کلودفلر"],["udp","UDP و IPv6"]];
+  totalTests=GROUPS.reduce((n,g)=>n+g.items.length,0)+3+3+5+3;
+  for(const g of GROUPS){const el=document.createElement("section");
+    el.className="group";el.id="g-"+g.id;el.innerHTML="<h3></h3>";
+    el.querySelector("h3").textContent=g.title;
+    document.getElementById("groups").appendChild(el);}
+  for(const [id,title] of extraGroups){const el=document.createElement("section");
+    el.className="group";el.id="g-"+id;el.innerHTML="<h3></h3>";
+    el.querySelector("h3").textContent=title;
+    document.getElementById("groups").appendChild(el);}
+
+  const checks={https:{},doh:{},trace:null,ports:{},stun:{},ipv6:null,quality:null};
+  await Promise.all(GROUPS.map(async(g)=>{
+    checks.https[g.id]={};
+    await Promise.all(g.items.map(async([name,url])=>{
+      const el=rowEl(g.id,name);const r=await probe(url);
+      checks.https[g.id][url]=r;setRes(el,r,r.via==="favicon"?"با تلاش دوم":"");tick();
+    }));
+  }));
+  const dnsJobs=[
+    ["cloudflare","DoH کلودفلر",()=>doh("example.com","https://cloudflare-dns.com/dns-query")],
+    ["google","DoH گوگل",()=>doh("example.com","https://dns.google/resolve")],
+    ["hijack","دامنه‌ی ناموجود (نباید جواب بده)",
+      ()=>doh("nabz-nonexistent-"+Math.floor(Math.random()*900000+100000)+".example.com",
+             "https://cloudflare-dns.com/dns-query")]];
+  await Promise.all(dnsJobs.map(async([key,name,fn])=>{
+    const el=rowEl("dns",name);const r=await fn();checks.doh[key]=r;
+    if(key==="hijack"){el.className="res "+(r.ok?"bad":"ok");
+      el.textContent=r.ok?"⚠️ جواب گرفت":"✅ جواب نگرفت";}
+    else setRes(el,r);tick();
+  }));
+  const exitJobs=[
+    ["trace","موقعیت خروجی و WARP",async()=>{checks.trace=await trace();
+      return{ok:checks.trace.ok,ms:null};},
+      ()=>checks.trace.loc?("خروجی: "+checks.trace.loc+(checks.trace.warp==="on"?" · WARP روشن":"")):""],
+    ["captive","کپتیو پورتال",()=>probeOnce("https://www.google.com/generate_204",5000),()=>""],
+    ["quality","تأخیر و سرعت",async()=>{checks.quality=await quality();
+      return{ok:checks.quality.ok,ms:checks.quality.median_ms};},
+      ()=>{const q=checks.quality;return"نوسان "+fa(q.jitter_ms??"-")+" · گم‌شدن "+fa(q.loss)+
+        (q.download_mbps!=null?" · دانلود "+fa(q.download_mbps)+" مگابیت":"")+
+        (q.upload_mbps!=null?" · آپلود "+fa(q.upload_mbps)+" مگابیت":"");}]];
+  for(const [key,name,fn,extra] of exitJobs){
+    const el=rowEl("exit",name);const r=await fn();checks[key==="captive"?"captive":key]=key==="captive"?r:checks[key];
+    setRes(el,r,extra());tick();
+  }
+  await Promise.all([443,8443,2053,2083,2096].map(async(p)=>{
+    const el=rowEl("ports","کلودفلر پورت "+fa(p));
+    const r=await probeOnce("https://1.1.1.1:"+p+"/",5000);
+    checks.ports["1.1.1.1:"+p]=r;setRes(el,r);tick();
+  }));
+  const udpJobs=[
+    ["google","STUN گوگل (UDP)",()=>stun("stun:stun.l.google.com:19302")],
+    ["cloudflare","STUN کلودفلر (UDP)",()=>stun("stun:stun.cloudflare.com:3478")]];
+  await Promise.all(udpJobs.map(async([key,name,fn])=>{
+    const el=rowEl("udp",name);const r=await fn();checks.stun[key]=r;setRes(el,r);tick();
+  }));
+  {const el=rowEl("udp","IPv6");const r=await probe("https://ipv6.google.com/");
+   checks.ipv6=r;setRes(el,r);tick();}
+
+  const verdict=classify(checks);
+  payload={tool:"NetStatus",version:"offline-1.0.0",platform:navigator.userAgent,
+    time:new Date().toISOString(),
+    operator:document.getElementById("operator").value.trim(),
+    city:document.getElementById("city").value.trim(),verdict,checks};
+  document.getElementById("headline").textContent=
+    "پله‌ی شبکه: "+fa(verdict.rung)+" از ۵ — "+verdict.title+
+    " | امتیاز اتصال: "+fa(verdict.score)+" از ۱۰۰";
+  document.getElementById("problemsTitle").hidden=false;
+  document.getElementById("problems").innerHTML=
+    verdict.problems.map((p)=>{const li=document.createElement("li");
+      li.textContent=p;return li.outerHTML;}).join("");
+  document.getElementById("methodsTitle").hidden=false;
+  const table=document.getElementById("methods");table.hidden=false;
+  const icons=["🔴","🟠","🟡","🟢"];const tbody=table.querySelector("tbody");
+  tbody.innerHTML="";
+  for(const m of verdict.methods){const tr=document.createElement("tr");
+    tr.innerHTML="<td></td><td></td><td></td>";
+    tr.children[0].textContent=icons[m.level]+" "+m.method;
+    tr.children[1].textContent=m.verdict;tr.children[2].textContent=m.why;
+    tbody.appendChild(tr);}
+  document.getElementById("details").textContent=JSON.stringify(checks,null,2);
+  for(const id of ["copy","download","share"])document.getElementById(id).disabled=false;
+  btn.disabled=false;btn.textContent="تست دوباره";
+}
+function reportText(){
+  const v=payload.verdict;
+  const lines=["گزارش NetStatus",
+    "پله‌ی شبکه: "+fa(v.rung)+" از ۵ — "+v.title,
+    "امتیاز اتصال: "+fa(v.score)+" از ۱۰۰",
+    "اپراتور: "+(payload.operator||"-")+" · شهر: "+(payload.city||"-"),"",
+    "مشکل‌ها:",...v.problems.map((p)=>"- "+p),"","شانس هر راه:",
+    ...v.methods.map((m)=>"- "+m.method+": "+m.verdict+" ("+m.why+")"),"",
+    "JSON کامل:",JSON.stringify(payload,null,2)];
+  return lines.join("\n");
+}
+async function copyReport(){
+  try{await navigator.clipboard.writeText(reportText());alert("گزارش کپی شد؛ بفرستش برای ریک سانچز ۱۳۸.");}
+  catch(e){alert("کپی نشد؛ از دانلود JSON استفاده کن.");}
+}
+function downloadReport(){
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="netstatus-report.json";a.click();URL.revokeObjectURL(a.href);
+}
+async function shareReport(){
+  if(navigator.share){try{await navigator.share({title:"گزارش NetStatus",text:reportText()});return;}catch(e){}}
+  copyReport();
+}
+if(typeof document!=="undefined"){
+  document.getElementById("run").addEventListener("click",run);
+  document.getElementById("copy").addEventListener("click",copyReport);
+  document.getElementById("download").addEventListener("click",downloadReport);
+  document.getElementById("share").addEventListener("click",shareReport);
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={fa,classify};
+</script>
+</body>
+</html>

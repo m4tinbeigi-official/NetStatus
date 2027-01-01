@@ -499,7 +499,7 @@ def report_html(r, v):
     return """<!DOCTYPE html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <title>نبض شبکه</title>
-<style>body{font-family:Tahoma,Arial,sans-serif;background:#0b0f14;color:#e5e7eb;
+<style>@import url("https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap");body{font-family:Vazirmatn,Tahoma,sans-serif;background:#0b0f14;color:#e5e7eb;
 padding:2rem;line-height:2}table{border-collapse:collapse;width:100%%}
 td,th{border:1px solid #1f2937;padding:.4rem .7rem;text-align:right}</style></head>
 <body><h1>نبض شبکه — وضعیت اینترنت فعلی</h1>

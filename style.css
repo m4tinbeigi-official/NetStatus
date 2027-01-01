@@ -1,4 +1,5 @@
-body{font-family:Tahoma,Arial,sans-serif;background:#0b0f14;color:#e5e7eb;margin:0;padding:2rem 1rem;line-height:2}
+@import url("https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap");
+body{font-family:Vazirmatn,Tahoma,sans-serif;background:#0b0f14;color:#e5e7eb;margin:0;padding:2rem 1rem;line-height:2}
 main{max-width:820px;margin:auto}
 h1{font-size:1.7rem}
 a{color:#f59e0b}
@@ -11,3 +12,4 @@ table{border-collapse:collapse;width:100%}
 td,th{border:1px solid #1f2937;padding:.4rem .7rem;text-align:right}
 pre{background:#111827;border-radius:10px;padding:1rem;overflow:auto;font-size:.8rem;line-height:1.5}
 .foot{color:#9ca3af}
+input{font-family:inherit}
